@@ -104,7 +104,7 @@ app.post('/api/checkin', (req, res) => {
 
 app.use(express.static(path.join(__dirname)));
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`✅ 签到服务已启动！`);
 });

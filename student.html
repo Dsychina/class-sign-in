@@ -45,11 +45,26 @@ let coords = null;
 const $ = id => document.getElementById(id);
 
 window.onload = () => {
+  // 【新增】检查这台手机是否已经签过到
+  if (localStorage.getItem('hasSignedThisDevice') === 'true') {
+    document.getElementById('mainCard').style.display = 'none';
+    const rBox = document.getElementById('resultBox');
+    rBox.style.display = 'block';
+    rBox.className = 'result ok';
+    rBox.innerHTML = `
+      <div class="icon">✅</div>
+      <h2 style="color:#15803d; margin:0 0 5px;">当前设备已签到</h2>
+      <p style="color:#6b7280; font-size:14px; margin-top:10px;">为了防止代签，一台手机只能签到一次。如需帮助他人，请更换设备。</p>
+    `;
+    return; // 直接结束，不再获取定位
+  }
+
   const last = localStorage.getItem('lastStudentId');
   if (last) $('studentId').value = last;
   
   if (!navigator.geolocation) {
-    $('locStatus').className = 'loc err'; $('locStatus').textContent = '❌ 浏览器不支持定位';
+    $('locStatus').className = 'loc err'; 
+    $('locStatus').textContent = '❌ 浏览器不支持定位';
     return;
   }
   navigator.geolocation.getCurrentPosition(
@@ -90,6 +105,7 @@ $('form').onsubmit = async (e) => {
 
     if (res.ok && d.ok) {
       localStorage.setItem('lastStudentId', studentId);
+      localStorage.setItem('hasSignedThisDevice', 'true'); 
       rBox.className = 'result ok';
       rBox.innerHTML = `
         <div class="icon">✅</div>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>教师端 - 签到控制台</title>
+<style>
+  body { font-family: sans-serif; background: #f5f7fb; margin: 0; padding: 20px; }
+  .container { max-width: 800px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  h2 { margin-top: 0; color: #1f2937; }
+  .qrcode-box { text-align: center; padding: 20px; background: #f8fafc; border-radius: 12px; margin-top: 20px; }
+  .link-text { font-size: 14px; color: #2563eb; font-weight: bold; background: #e0e7ff; padding: 8px 12px; border-radius: 6px; display: inline-block; margin-top: 10px; word-break: break-all;}
+  .stats { display: flex; gap: 20px; margin-bottom: 20px; }
+  .stat-box { flex: 1; background: #eff6ff; padding: 16px; border-radius: 8px; text-align: center; }
+  .stat-box .num { font-size: 28px; font-weight: bold; color: #2563eb; }
+  .stat-box .label { color: #4b5563; font-size: 14px; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e5e7eb; }
+  th { background: #f9fafb; color: #4b5563; font-weight: 500; font-size: 14px; }
+  .btn { padding: 8px 16px; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h2>📋 课堂签到控制台</h2>
+    <div class="stats">
+      <div class="stat-box"><div class="num" id="totalNum">0</div><div class="label">应到</div></div>
+      <div class="stat-box" style="background:#f0fdf4;"><div class="num" id="checkedNum" style="color:#16a34a;">0</div><div class="label">已签到</div></div>
+      <div class="stat-box" style="background:#fef2f2;"><div class="num" id="absentNum" style="color:#dc2626;">0</div><div class="label">未签到</div></div>
+    </div>
+    
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="margin:0;">未签到名单</h3>
+      <button class="btn" onclick="resetSession()">重置数据（下节课用）</button>
+    </div>
+    
+    <table>
+      <thead><tr><th>序号</th><th>学号</th><th>姓名</th></tr></thead>
+      <tbody id="absentTable"></tbody>
+    </table>
+  </div>
+
+  <div class="card qrcode-box">
+    <h3>📱 学生扫码签到</h3>
+    <p>请使用手机流量或任意网络扫码</p>
+    <div id="qrcode">正在生成二维码...</div>
+    <div id="linkContainer" style="display: none;">
+      <div style="margin-top: 15px; color: #6b7280; font-size: 13px;">如果扫码失败，请让手机浏览器直接输入：</div>
+      <div class="link-text" id="linkText"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function initQRCode() {
+  if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    document.getElementById('qrcode').innerHTML = '<p style="color:red; font-size:14px;">⚠️ 请通过黑窗口里生成的 https:// 公网链接打开此页面</p>';
+    return;
+  }
+
+  const studentUrl = `${window.location.protocol}//${window.location.host}/student.html`;
+  
+  document.getElementById('linkText').textContent = studentUrl;
+  document.getElementById('linkContainer').style.display = 'block';
+
+  const qrImg = document.createElement('img');
+  qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(studentUrl)}`;
+  qrImg.style.width = '200px'; qrImg.style.display = 'block'; qrImg.style.margin = '0 auto';
+  
+  const qrBox = document.getElementById('qrcode');
+  qrBox.innerHTML = ''; qrBox.appendChild(qrImg);
+}
+
+async function fetchAbsentList() {
+  try {
+    const res = await fetch('/api/absent');
+    const data = await res.json();
+    document.getElementById('totalNum').textContent = data.total;
+    document.getElementById('checkedNum').textContent = data.checked;
+    document.getElementById('absentNum').textContent = data.absentList.length;
+
+    const tbody = document.getElementById('absentTable');
+    if (data.absentList.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#16a34a; font-weight:bold;">🎉 全员已签到！</td></tr>';
+    } else {
+      tbody.innerHTML = data.absentList.map((s, i) => `<tr><td>${i + 1}</td><td>${s.id}</td><td>${s.name}</td></tr>`).join('');
+    }
+  } catch (err) { console.error(err); }
+}
+
+async function resetSession() {
+  if (!confirm('确定清空所有签到记录吗？')) return;
+  await fetch('/api/reset', { method: 'POST' });
+  fetchAbsentList();
+}
+
+initQRCode();
+fetchAbsentList();
+setInterval(fetchAbsentList, 3000);
+</script>
+</body>
+</html>

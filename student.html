@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>学生签到</title>
+<style>
+  body { font-family: sans-serif; background: #f5f7fb; margin: 0; padding: 20px 16px; color: #1f2937; }
+  .wrap { max-width: 500px; margin: 0 auto; }
+  h1 { font-size: 20px; margin-bottom: 5px; }
+  .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 15px; }
+  input { width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 16px; margin-bottom: 15px; box-sizing: border-box; }
+  button { width: 100%; padding: 14px; border: none; border-radius: 8px; background: #2563eb; color: white; font-size: 16px; font-weight: bold; cursor: pointer; }
+  button:disabled { opacity: 0.5; }
+  .loc { padding: 10px; border-radius: 8px; font-size: 13px; margin-bottom: 15px; }
+  .loc.pending { background: #eff6ff; color: #1d4ed8; }
+  .loc.ok { background: #f0fdf4; color: #15803d; }
+  .loc.err { background: #fef2f2; color: #b91c1c; }
+  .result { border-radius: 12px; padding: 30px; text-align: center; display: none; }
+  .result.ok { background: #f0fdf4; border: 1px solid #bbf7d0; }
+  .result.bad { background: #fef2f2; border: 1px solid #fecaca; }
+  .result .icon { font-size: 40px; margin-bottom: 10px; }
+  .dist { font-size: 24px; font-weight: bold; color: #2563eb; margin: 10px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>课堂签到</h1>
+  <p style="color:#6b7280; font-size:13px; margin-bottom:20px;">请填写学号，系统将自动核对位置</p>
+  
+  <div class="card" id="mainCard">
+    <div class="loc pending" id="locStatus">⏳ 正在获取位置...</div>
+    <form id="form">
+      <input id="studentId" placeholder="请输入学号" autocomplete="off" required>
+      <button type="submit" id="submitBtn" disabled>签 到</button>
+    </form>
+  </div>
+  
+  <div id="alertBox"></div>
+  <div id="resultBox" class="result"></div>
+</div>
+
+<script>
+let coords = null;
+const $ = id => document.getElementById(id);
+
+window.onload = () => {
+  const last = localStorage.getItem('lastStudentId');
+  if (last) $('studentId').value = last;
+  
+  if (!navigator.geolocation) {
+    $('locStatus').className = 'loc err'; $('locStatus').textContent = '❌ 浏览器不支持定位';
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    p => {
+      coords = { lat: p.coords.latitude, lng: p.coords.longitude };
+      $('locStatus').className = 'loc ok'; 
+      $('locStatus').textContent = `✅ 定位成功（精度约 ${Math.round(p.coords.accuracy)} 米）`;
+      $('submitBtn').disabled = false;
+    },
+    err => {
+      $('locStatus').className = 'loc err'; 
+      $('locStatus').textContent = '❌ 定位失败，请允许权限并重试';
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+};
+
+$('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const studentId = $('studentId').value.trim();
+  if (!studentId) return alert('请输入学号');
+  if (!coords) return alert('位置未获取成功，请刷新页面允许定位');
+
+  $('submitBtn').disabled = true;
+  $('submitBtn').textContent = '提交中...';
+
+  try {
+    const res = await fetch('/api/checkin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ studentId, lat: coords.lat, lng: coords.lng })
+    });
+    const d = await res.json();
+
+    $('mainCard').style.display = 'none';
+    const rBox = $('resultBox');
+    rBox.style.display = 'block';
+
+    if (res.ok && d.ok) {
+      localStorage.setItem('lastStudentId', studentId);
+      rBox.className = 'result ok';
+      rBox.innerHTML = `
+        <div class="icon">✅</div>
+        <h2 style="color:#15803d; margin:0 0 5px;">签到成功</h2>
+        <p style="font-size:16px; font-weight:bold;">${d.name}</p>
+        ${d.distance !== null ? `<div class="dist">${d.distance} <span style="font-size:14px; color:#6b7280;">米</span></div>` : ''}
+        ${d.duplicate ? '<p style="color:#6b7280; font-size:13px;">（你之前已经签过到啦）</p>' : ''}
+      `;
+    } else {
+      rBox.className = 'result bad';
+      rBox.innerHTML = `
+        <div class="icon">⚠️</div>
+        <h2 style="color:#b91c1c; margin:0 0 5px;">签到失败</h2>
+        <p>${d.error}</p>
+        ${d.distance ? `<div class="dist" style="color:#dc2626;">${d.distance} <span style="font-size:14px; color:#6b7280;">米</span></div>` : ''}
+      `;
+      setTimeout(() => { $('mainCard').style.display = 'block'; $('submitBtn').disabled = false; $('submitBtn').textContent = '签 到'; }, 3000);
+    }
+  } catch (err) {
+    alert('网络错误，请重试');
+    $('submitBtn').disabled = false;
+    $('submitBtn').textContent = '签 到';
+  }
+};
+</script>
+</body>
+</html>

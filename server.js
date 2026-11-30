@@ -70,7 +70,7 @@ const ROSTER = [
 const checkedIn = {}; 
 // 教室坐标，允许签到距离 1000 米（防止定位漂移导致签不上）
 const CLASSROOM_LOC = { lat: 30.812, lng: 106.058 }; 
-const MAX_DISTANCE = 1000; 
+const MAX_DISTANCE = 500; 
 
 app.get('/api/absent', (req, res) => {
   const absent = ROSTER.filter(s => !checkedIn[s.id]);

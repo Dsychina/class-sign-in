@@ -45,19 +45,55 @@ let coords = null;
 const $ = id => document.getElementById(id);
 
 window.onload = () => {
-  // 【新增】检查这台手机是否已经签过到
+  // 获取扫码链接里的 t 参数（如果有的话）
+  const urlParams = new URLSearchParams(window.location.search);
+  const sessionToken = urlParams.get('t');
+
+  // 【新增】判断是否有设备锁，并且场次标记是否匹配
   if (localStorage.getItem('hasSignedThisDevice') === 'true') {
-    document.getElementById('mainCard').style.display = 'none';
-    const rBox = document.getElementById('resultBox');
-    rBox.style.display = 'block';
-    rBox.className = 'result ok';
-    rBox.innerHTML = `
-      <div class="icon">✅</div>
-      <h2 style="color:#15803d; margin:0 0 5px;">当前设备已签到</h2>
-      <p style="color:#6b7280; font-size:14px; margin-top:10px;">为了防止代签，一台手机只能签到一次。如需帮助他人，请更换设备。</p>
-    `;
-    return; // 直接结束，不再获取定位
+    const savedSession = localStorage.getItem('signSession');
+    
+    // 如果 URL 带了新场次标记，且和手机里存的旧标记不一样，说明老师重置过了，自动解锁！
+    if (sessionToken && sessionToken !== savedSession) {
+      localStorage.removeItem('hasSignedThisDevice'); 
+    } else {
+      // 否则，依然拦截（显示已签到）
+      document.getElementById('mainCard').style.display = 'none';
+      const rBox = document.getElementById('resultBox');
+      rBox.style.display = 'block';
+      rBox.className = 'result ok';
+      rBox.innerHTML = `
+        <div class="icon">✅</div>
+        <h2 style="color:#15803d; margin:0 0 5px;">当前设备已签到</h2>
+        <p style="color:#6b7280; font-size:14px; margin-top:10px;">为了防止代签，一台手机只能签到一次。如需帮助他人，请更换设备。</p>
+      `;
+      return; 
+    }
   }
+
+  // 下面是原来的逻辑（记住学号、获取定位等）
+  const last = localStorage.getItem('lastStudentId');
+  if (last) $('studentId').value = last;
+  
+  if (!navigator.geolocation) {
+    $('locStatus').className = 'loc err'; 
+    $('locStatus').textContent = '❌ 浏览器不支持定位';
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    p => {
+      coords = { lat: p.coords.latitude, lng: p.coords.longitude };
+      $('locStatus').className = 'loc ok'; 
+      $('locStatus').textContent = '✅ 定位成功';
+      $('submitBtn').disabled = false;
+    },
+    err => {
+      $('locStatus').className = 'loc err'; 
+      $('locStatus').textContent = '❌ 定位失败，请允许权限并重试';
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+};
 
   const last = localStorage.getItem('lastStudentId');
   if (last) $('studentId').value = last;
@@ -105,6 +141,13 @@ $('form').onsubmit = async (e) => {
 
     if (res.ok && d.ok) {
       localStorage.setItem('lastStudentId', studentId);
+            if (res.ok && d.ok) {
+        localStorage.setItem('lastStudentId', studentId);
+        // 【新增这两行】记住当前的签到场次
+        if (sessionToken) {
+          localStorage.setItem('signSession', sessionToken);
+        }
+        // ... 下面原来的代码保持不变 ...
       localStorage.setItem('hasSignedThisDevice', 'true'); 
       rBox.className = 'result ok';
       rBox.innerHTML = `

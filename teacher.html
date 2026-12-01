@@ -93,6 +93,19 @@ async function fetchAbsentList() {
 async function resetSession() {
   if (!confirm('确定清空所有签到记录吗？')) return;
   await fetch('/api/reset', { method: 'POST' });
+  
+  // 【新增】重置成功后，给二维码加上一个全新的时间戳，强制刷新场次
+  document.getElementById('qrcode').innerHTML = '';
+  const newUrl = baseUrl + '/student.html?t=' + Date.now();
+  document.getElementById('linkText').textContent = newUrl;
+  
+  // 重新生成二维码
+  new QRCode(document.getElementById("qrcode"), {
+    text: newUrl, 
+    width: 200, 
+    height: 200
+  });
+  
   fetchAbsentList();
 }
 

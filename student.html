@@ -47,7 +47,7 @@ let coords = null;
 const $ = id => document.getElementById(id);
 
 window.onload = () => {
-  // 获取扫码链接里的场次标记 (例如 student.html?t=123456)
+  // 获取网址里的场次标记 (例如 student.html?t=123456)
   const urlParams = new URLSearchParams(window.location.search);
   const sessionToken = urlParams.get('t');
 
@@ -73,44 +73,28 @@ window.onload = () => {
     }
   }
 
-  // ===== 获取定位逻辑 =====
+  // ===== 下面开始正常的定位和签到逻辑 =====
   const last = localStorage.getItem('lastStudentId');
   if (last) $('studentId').value = last;
   
   if (!navigator.geolocation) {
     $('locStatus').className = 'loc err'; 
-    $('locStatus').textContent = '❌ 您的浏览器不支持定位，无法签到';
+    $('locStatus').textContent = '❌ 浏览器不支持定位';
     return;
   }
-
-  $('submitBtn').disabled = true;
-  $('locStatus').className = 'loc pending';
-  $('locStatus').textContent = '⏳ 正在强制获取定位...';
-
-  // 前端超时监控（8秒）：如果一直拿不到，提示用户去开权限
-  const locTimeout = setTimeout(() => {
-    if (!coords) {
-      $('locStatus').className = 'loc err';
-      $('locStatus').innerHTML = '❌ 定位超时！<br>请检查手机是否开启了GPS，并允许浏览器获取位置。';
-      $('submitBtn').disabled = true; 
-    }
-  }, 8000);
-
+  
   navigator.geolocation.getCurrentPosition(
     p => {
-      clearTimeout(locTimeout);
       coords = { lat: p.coords.latitude, lng: p.coords.longitude };
       $('locStatus').className = 'loc ok'; 
-      $('locStatus').textContent = '✅ 定位成功，请点击签到';
+      $('locStatus').textContent = '✅ 定位成功';
       $('submitBtn').disabled = false;
     },
     err => {
-      clearTimeout(locTimeout);
       $('locStatus').className = 'loc err'; 
-      $('locStatus').innerHTML = '❌ 定位失败！<br>请在手机设置中允许浏览器获取位置，或到窗边重试。';
-      $('submitBtn').disabled = true; 
+      $('locStatus').textContent = '❌ 定位失败，请允许权限并重试';
     },
-    { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    { enableHighAccuracy: true, timeout: 10000 }
   );
 };
 
@@ -118,7 +102,7 @@ $('form').onsubmit = async (e) => {
   e.preventDefault();
   const studentId = $('studentId').value.trim();
   if (!studentId) return alert('请输入学号');
-  if (!coords) return alert('位置未获取成功，禁止签到');
+  if (!coords) return alert('位置未获取成功，请刷新页面允许定位');
 
   $('submitBtn').disabled = true;
   $('submitBtn').textContent = '提交中...';
@@ -136,11 +120,11 @@ $('form').onsubmit = async (e) => {
     rBox.style.display = 'block';
 
     if (res.ok && d.ok) {
-      // 签到成功，打上设备锁
+      // 签到成功！
       localStorage.setItem('lastStudentId', studentId);
-      localStorage.setItem('hasSignedThisDevice', 'true'); 
+      localStorage.setItem('hasSignedThisDevice', 'true'); // 打上设备锁
       
-      // 记录当前场次
+      // 【新增】如果是带场次标记的扫码，记住这个标记
       const urlParams = new URLSearchParams(window.location.search);
       const sessionToken = urlParams.get('t');
       if (sessionToken) {
@@ -152,22 +136,19 @@ $('form').onsubmit = async (e) => {
         <div class="icon">✅</div>
         <h2 style="color:#15803d; margin:0 0 5px;">签到成功</h2>
         <p style="font-size:16px; font-weight:bold;">${d.name}</p>
-        ${d.distance !== null ? `<div class="dist">${d.distance} <small>米</small></div>` : ''}
+        ${d.distance !== null ? `<div class="dist">${d.distance} <span style="font-size:14px; color:#6b7280;">米</span></div>` : ''}
         ${d.duplicate ? '<p style="color:#6b7280; font-size:13px;">（你之前已经签过到啦）</p>' : ''}
       `;
     } else {
+      // 签到失败（比如距离太远、学号错误）
       rBox.className = 'result bad';
       rBox.innerHTML = `
         <div class="icon">⚠️</div>
         <h2 style="color:#b91c1c; margin:0 0 5px;">签到失败</h2>
         <p>${d.error}</p>
-        ${d.distance ? `<div class="dist" style="color:#dc2626;">${d.distance} <small>米</small></div>` : ''}
+        ${d.distance ? `<div class="dist" style="color:#dc2626;">${d.distance} <span style="font-size:14px; color:#6b7280;">米</span></div>` : ''}
       `;
-      setTimeout(() => { 
-        $('mainCard').style.display = 'block'; 
-        $('submitBtn').disabled = false; 
-        $('submitBtn').textContent = '签 到'; 
-      }, 3000);
+      setTimeout(() => { $('mainCard').style.display = 'block'; $('submitBtn').disabled = false; $('submitBtn').textContent = '签 到'; }, 3000);
     }
   } catch (err) {
     alert('网络错误，请重试');

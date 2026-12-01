@@ -139,21 +139,23 @@ $('form').onsubmit = async (e) => {
     const rBox = $('resultBox');
     rBox.style.display = 'block';
 
-    if (res.ok && d.ok) {
+     if (res.ok && d.ok) {
       localStorage.setItem('lastStudentId', studentId);
-            if (res.ok && d.ok) {
-        localStorage.setItem('lastStudentId', studentId);
-        // 【新增这两行】记住当前的签到场次
-        if (sessionToken) {
-          localStorage.setItem('signSession', sessionToken);
-        }
-        // ... 下面原来的代码保持不变 ...
       localStorage.setItem('hasSignedThisDevice', 'true'); 
+      
+      // 【新增这两行】记录当前场次
+      const urlParams = new URLSearchParams(window.location.search);
+      const sessionToken = urlParams.get('t');
+      if (sessionToken) {
+        localStorage.setItem('signSession', sessionToken); 
+      }
+
       rBox.className = 'result ok';
       rBox.innerHTML = `
         <div class="icon">✅</div>
         <h2 style="color:#15803d; margin:0 0 5px;">签到成功</h2>
         <p style="font-size:16px; font-weight:bold;">${d.name}</p>
+        <!-- 下面这些是你原来就有的代码，不用动 -->
         ${d.distance !== null ? `<div class="dist">${d.distance} <span style="font-size:14px; color:#6b7280;">米</span></div>` : ''}
         ${d.duplicate ? '<p style="color:#6b7280; font-size:13px;">（你之前已经签过到啦）</p>' : ''}
       `;
